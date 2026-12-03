@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>オフライン食材検索プロトタイプ</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #181b22;
+      --surface-2: #222732;
+      --border: #2e3544;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #eab308;
+      --accent-soft: rgba(234, 179, 8, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      padding-bottom: 180px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .app {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 1.15rem;
+      margin: 0 0 4px;
+    }
+
+    .subtitle {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .search-box {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--bg);
+      padding: 8px 0 12px;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 1rem;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+    }
+
+    .chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .chip {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .chip:hover {
+      color: var(--text);
+      border-color: var(--accent);
+    }
+
+    .group-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .parent-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .parent-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 0.98rem;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .parent-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .arrow {
+      display: inline-block;
+      transition: transform 0.15s ease;
+      color: var(--accent);
+      font-size: 0.85rem;
+    }
+
+    .parent-card.open .arrow {
+      transform: rotate(90deg);
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      color: var(--muted);
+      background: var(--surface-2);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .children-panel {
+      display: none;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .parent-card.open .children-panel {
+      display: block;
+    }
+
+    .child-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px 12px 28px;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .child-item:last-child {
+      border-bottom: none;
+    }
+
+    .child-item.selected {
+      background: var(--accent-soft);
+    }
+
+    .method-name {
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+
+    .macros {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    .macros strong {
+      color: var(--accent);
+      font-size: 0.88rem;
+    }
+
+    .calc-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 12px 16px;
+      z-index: 20;
+    }
+
+    .calc-inner {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    .calc-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .calc-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .gram-input {
+      width: 96px;
+      padding: 8px 10px;
+      font-size: 1rem;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .preset-btn {
+      padding: 7px 10px;
+      font-size: 0.78rem;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .calc-result {
+      font-size: 0.85rem;
+      color: var(--text);
+    }
+
+    .calc-result span {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 32px 12px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>オフライン食材検索（親：部位/種別 → 子：調理法）</h1>
+    <div class="subtitle">通信ゼロ・100g基準データ内蔵プロトタイプ</div>
+
+    <div class="search-box">
+      <input
+        id="searchInput"
+        class="search-input"
+        type="text"
+        placeholder="例：鶏むね、とりむね、たまご、ごはん、ささみ"
+        autocomplete="off"
+      />
+      <div class="chips">
+        <button class="chip" type="button" data-q="鶏むね">鶏むね</button>
+        <button class="chip" type="button" data-q="たまご">たまご</button>
+        <button class="chip" type="button" data-q="ごはん">ごはん</button>
+        <button class="chip" type="button" data-q="ささみ">ささみ</button>
+        <button class="chip" type="button" data-q="">すべて表示</button>
+      </div>
+    </div>
+
+    <div id="groupList" class="group-list"></div>
+  </div>
+
+  <div class="calc-bar">
+    <div class="calc-inner">
+      <div id="calcTitle" class="calc-title">子グループ（調理法）をタップするとグラム計算できます</div>
+      <div class="calc-row">
+        <input id="gramInput" class="gram-input" type="number" min="0" step="1" value="100" />
+        <span style="font-size:0.85rem;color:var(--muted);">g</span>
+        <button class="preset-btn" type="button" data-g="50">50g</button>
+        <button class="preset-btn" type="button" data-g="100">100g</button>
+        <button class="preset-btn" type="button" data-g="150">150g</button>
+        <button class="preset-btn" type="button" data-g="200">200g</button>
+      </div>
+      <div id="calcResult" class="calc-result">---</div>
+    </div>
+  </div>
+
+  <script>
+    // 100gあたりのサンプルデータ（日本食品標準成分表ベースの目安値）
+    const FOOD_GROUPS = [
+      {
+        id: "chicken_breast_skin_on",
+        groupName: "鶏むね肉（皮あり）",
+        keywords: ["とりむね", "とりむねにく", "鶏むね", "鶏胸", "チキン", "皮あり", "皮つき"],
+        children: [
+          { method: "生", kcal: 133, p: 21.3, f: 5.9, c: 0.0 },
+          { method: "焼き", kcal: 213, p: 31.1, f: 9.3, c: 0.0 },
+          { method: "茹で", kcal: 165, p: 27.9, f: 5.5, c: 0.0 }
+        ]
+      },
+      {
+        id: "chicken_breast_skin_off",
+        groupName: "鶏むね肉（皮なし）",
+        keywords: ["とりむね", "とりむねにく", "鶏むね", "鶏胸", "チキン", "皮なし", "皮無し", "サラダチキン"],
+        children: [
+          { method: "生", kcal: 105, p: 23.3, f: 1.9, c: 0.0 },
+          { method: "焼き", kcal: 173, p: 35.6, f: 3.2, c: 0.0 },
+          { method: "茹で", kcal: 133, p: 30.8, f: 1.9, c: 0.0 }
+        ]
+      },
+      {
+        id: "chicken_tender",
+        groupName: "鶏ささみ",
+        keywords: ["ささみ", "ササミ", "鶏ささみ", "鶏笹身", "チキン"],
+        children: [
+          { method: "生", kcal: 98, p: 23.9, f: 0.8, c: 0.0 },
+          { method: "茹で", kcal: 120, p: 28.4, f: 0.9, c: 0.0 },
+          { method: "焼き", kcal: 135, p: 31.0, f: 1.1, c: 0.0 }
+        ]
+      },
+      {
+        id: "egg_whole",
+        groupName: "鶏卵（全卵）",
+        keywords: ["たまご", "タマゴ", "卵", "鶏卵", "エッグ", "ゆで卵", "目玉焼き"],
+        children: [
+          { method: "生", kcal: 142, p: 12.2, f: 10.2, c: 0.4 },
+          { method: "ゆで卵", kcal: 142, p: 12.2, f: 10.2, c: 0.4 },
+          { method: "目玉焼き", kcal: 186, p: 12.0, f: 15.0, c: 0.4 }
+        ]
+      },
+      {
+        id: "rice_white",
+        groupName: "精白米（白米）",
+        keywords: ["ごはん", "ご飯", "ゴハン", "白米", "米", "ライス", "ちゃわん"],
+        children: [
+          { method: "炊飯（水加減標準）", kcal: 156, p: 2.5, f: 0.3, c: 35.9 },
+          { method: "炊飯（硬め）", kcal: 168, p: 2.7, f: 0.3, c: 38.6 }
+        ]
+      }
+    ];
+
+    // カタカナをひらがなへ変換して検索ゆれを吸収
+    function kataToHira(str) {
+      return str.replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+    }
+
+    function normalize(str) {
+      return kataToHira((str || "").trim().toLowerCase());
+    }
+
+    const openIds = new Set();
+    let selectedChild = null; // { groupName, method, kcal, p, f, c }
+
+    const searchInput = document.getElementById("searchInput");
+    const groupList = document.getElementById("groupList");
+    const gramInput = document.getElementById("gramInput");
+    const calcTitle = document.getElementById("calcTitle");
+    const calcResult = document.getElementById("calcResult");
+
+    function getFilteredGroups() {
+      const q = normalize(searchInput.value);
+      if (!q) return FOOD_GROUPS;
+
+      return FOOD_GROUPS.filter(g => {
+        const nameMatch = normalize(g.groupName).includes(q);
+        const kwMatch = (g.keywords || []).some(k => normalize(k).includes(q));
+        const childMatch = (g.children || []).some(c => normalize(c.method).includes(q));
+        return nameMatch || kwMatch || childMatch;
+      });
+    }
+
+    function render() {
+      const q = normalize(searchInput.value);
+      const list = getFilteredGroups();
+      groupList.innerHTML = "";
+
+      if (list.length === 0) {
+        groupList.innerHTML = '<div class="empty">該当する食材が見つかりません</div>';
+        return;
+      }
+
+      list.forEach(group => {
+        // 検索語が入っている時は自動で開くと確認しやすい
+        const isOpen = q ? true : openIds.has(group.id);
+
+        const card = document.createElement("div");
+        card.className = "parent-card" + (isOpen ? " open" : "");
+
+        const parentBtn = document.createElement("button");
+        parentBtn.type = "button";
+        parentBtn.className = "parent-btn";
+        parentBtn.innerHTML = `
+          <span class="parent-left">
+            <span class="arrow">▶</span>
+            <span>${group.groupName}</span>
+          </span>
+          <span class="badge">${group.children.length}種類</span>
+        `;
+        parentBtn.addEventListener("click", () => {
+          if (openIds.has(group.id)) {
+            openIds.delete(group.id);
+          } else {
+            openIds.add(group.id);
+          }
+          render();
+        });
+
+        const panel = document.createElement("div");
+        panel.className = "children-panel";
+
+        group.children.forEach(child => {
+          const isSelected =
+            selectedChild &&
+            selectedChild.groupName === group.groupName &&
+            selectedChild.method === child.method;
+
+          const childBtn = document.createElement("button");
+          childBtn.type = "button";
+          childBtn.className = "child-item" + (isSelected ? " selected" : "");
+          childBtn.innerHTML = `
+            <span class="method-name">${child.method}</span>
+            <span class="macros">
+              <strong>${child.kcal}</strong> kcal ／
+              P ${child.p}g · F ${child.f}g · C ${child.c}g
+              <span style="display:block;font-size:0.7rem;">(100gあたり)</span>
+            </span>
+          `;
+          childBtn.addEventListener("click", () => {
+            selectedChild = { groupName: group.groupName, ...child };
+            render();
+            updateCalc();
+          });
+          panel.appendChild(childBtn);
+        });
+
+        card.appendChild(parentBtn);
+        card.appendChild(panel);
+        groupList.appendChild(card);
+      });
+    }
+
+    function updateCalc() {
+      if (!selectedChild) {
+        calcTitle.textContent = "子グループ（調理法）をタップするとグラム計算できます";
+        calcResult.textContent = "---";
+        return;
+      }
+      const grams = Math.max(0, parseFloat(gramInput.value) || 0);
+      const ratio = grams / 100;
+      const kcal = (selectedChild.kcal * ratio).toFixed(1);
+      const p = (selectedChild.p * ratio).toFixed(1);
+      const f = (selectedChild.f * ratio).toFixed(1);
+      const c = (selectedChild.c * ratio).toFixed(1);
+
+      calcTitle.textContent = `${selectedChild.groupName} — ${selectedChild.method}（${grams}g）`;
+      calcResult.innerHTML = `<span>${kcal} kcal</span> ／ P <span>${p}g</span> · F <span>${f}g</span> · C <span>${c}g</span>`;
+    }
+
+    searchInput.addEventListener("input", render);
+    gramInput.addEventListener("input", updateCalc);
+
+    document.querySelectorAll(".chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        searchInput.value = btn.dataset.q || "";
+        render();
+      });
+    });
+
+    document.querySelectorAll(".preset-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        gramInput.value = btn.dataset.g;
+        updateCalc();
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>
